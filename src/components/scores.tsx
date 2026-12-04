@@ -70,7 +70,7 @@ export function ScoreControls() {
   return (
     // Wrapped: the annotations skin lays out a `.flex` child of the videos block as the camera grid.
     <div className="mb-4">
-      <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
+      <div className="relative flex flex-wrap items-center gap-3 text-xs text-fg-muted">
         <span className="text-[10px] uppercase tracking-wide text-fg-faint">
           Reward scores
         </span>
@@ -87,7 +87,8 @@ export function ScoreControls() {
               onLabel="Overlay"
               ariaLabel="Draw the scores over the camera each model scored"
             />
-            <div className="relative" ref={rootRef}>
+            {/* The picker hangs from the row, not the button: a narrow window has no room on its right. */}
+            <div ref={rootRef}>
               <button
                 type="button"
                 className="btn h-7 px-2.5 text-xs"
@@ -101,7 +102,7 @@ export function ScoreControls() {
                 <div
                   role="dialog"
                   aria-label="Choose score signals"
-                  className="absolute left-0 top-full z-50 mt-1 w-80 max-w-[calc(100vw-1rem)] max-h-96 overflow-y-auto panel-raised bg-[var(--surface-1)] p-1.5 shadow-xl animate-menu-pop [transform-origin:top_left]"
+                  className="absolute left-0 top-full z-50 mt-1 w-80 max-w-full max-h-96 overflow-y-auto panel-raised bg-[var(--surface-1)] p-1.5 shadow-xl animate-menu-pop [transform-origin:top_left]"
                 >
                   {files.map((entry) => (
                     <div key={entry.name} className="px-1.5 py-1.5">
