@@ -1,0 +1,112 @@
+{
+  "codebase_version": "v3.0",
+  "fps": 30,
+  "features": {
+    "action": {
+      "dtype": "float32",
+      "names": ["x.vel", "y.vel", "theta.vel"],
+      "shape": [3]
+    },
+    "observation.state": {
+      "dtype": "float32",
+      "names": [
+        "L_Hip_Pitch.pos",
+        "L_Hip_Roll.pos",
+        "L_Hip_Yaw.pos",
+        "L_Knee.pos",
+        "L_Ankle_A.pos",
+        "L_Ankle_B.pos",
+        "R_Hip_Pitch.pos",
+        "R_Hip_Roll.pos",
+        "R_Hip_Yaw.pos",
+        "R_Knee.pos",
+        "R_Ankle_A.pos",
+        "R_Ankle_B.pos",
+        "L_Shoulder_Pitch.pos",
+        "L_Shoulder_Roll.pos",
+        "L_Shoulder_Yaw.pos",
+        "L_Elbow.pos",
+        "L_Wrist_Yaw.pos",
+        "R_Shoulder_Pitch.pos",
+        "R_Shoulder_Roll.pos",
+        "R_Shoulder_Yaw.pos",
+        "R_Elbow.pos",
+        "R_Wrist_Yaw.pos",
+        "Waist_Yaw.pos",
+        "Neck_Yaw.pos",
+        "Neck_Pitch.pos",
+        "imu.gravity.x",
+        "imu.gravity.y",
+        "imu.gravity.z",
+        "imu.gyro.x",
+        "imu.gyro.y",
+        "imu.gyro.z",
+        "imu.quat.w",
+        "imu.quat.x",
+        "imu.quat.y",
+        "imu.quat.z",
+        "mode",
+        "faulted"
+      ],
+      "shape": [37]
+    },
+    "observation.images.front": {
+      "dtype": "video",
+      "shape": [480, 640, 3],
+      "names": ["height", "width", "channels"],
+      "info": {
+        "is_depth_map": false,
+        "video.height": 480,
+        "video.width": 640,
+        "video.codec": "h264",
+        "video.pix_fmt": "yuv420p",
+        "video.fps": 30,
+        "video.channels": 3,
+        "has_audio": false,
+        "video.g": 2,
+        "video.crf": 30,
+        "video.preset": null,
+        "video.fast_decode": 0,
+        "video.video_backend": "pyav",
+        "video.extra_options": {}
+      }
+    },
+    "timestamp": {
+      "dtype": "float32",
+      "shape": [1],
+      "names": null
+    },
+    "frame_index": {
+      "dtype": "int64",
+      "shape": [1],
+      "names": null
+    },
+    "episode_index": {
+      "dtype": "int64",
+      "shape": [1],
+      "names": null
+    },
+    "index": {
+      "dtype": "int64",
+      "shape": [1],
+      "names": null
+    },
+    "task_index": {
+      "dtype": "int64",
+      "shape": [1],
+      "names": null
+    }
+  },
+  "total_episodes": 1,
+  "total_frames": 900,
+  "total_tasks": 1,
+  "chunks_size": 1000,
+  "data_files_size_in_mb": 100,
+  "video_files_size_in_mb": 200,
+  "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+  "video_path": "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4",
+  "robot_type": "asimov",
+  "splits": {
+    "train": "0:1"
+  }
+}

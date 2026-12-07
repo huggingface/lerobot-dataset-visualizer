@@ -21,6 +21,10 @@ export function isG1Robot(robotType: string | null): boolean {
 
 export function hasRobotModel(robotType: string | null): boolean {
   return (
-    isSO101Robot(robotType) || isOpenArmRobot(robotType) || isG1Robot(robotType)
+    isSO101Robot(robotType) ||
+    isOpenArmRobot(robotType) ||
+    isG1Robot(robotType) ||
+    isAsimovRobot(robotType)
   );
 }
+import { isAsimovRobot } from "./asimov";

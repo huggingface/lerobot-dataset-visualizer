@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: "🦾",
     title: "3D Replay",
-    body: "Watch the robot move from its recorded joint positions: SO-100/SO-101, OpenArm and Unitree G1.",
+    body: "Watch the robot move from its recorded joint positions: SO-100/SO-101, OpenArm, Unitree G1 and Asimov 1.",
   },
   {
     icon: "🔍",
@@ -43,6 +43,7 @@ const FEATURES = [
 
 const EXAMPLE_DATASETS = [
   "lerobot/svla_so101_pickplace",
+  "cetiennec/asimov-camera-test_20261207_112354",
   "lerobot/high_quality_folding",
   "unitreerobotics/G1_WBT_Inspire_Pick_Up_Fruit",
   "unitreerobotics/G1_Dex1_Store_Hexagonal_Wrenches",

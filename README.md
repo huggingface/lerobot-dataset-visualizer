@@ -36,11 +36,30 @@ This tool is designed to help robotics researchers and practitioners quickly ins
 - **Statistics Panel:** Dataset-level statistics including episode count, total recording time, frames-per-second, and an episode-length histogram.
 - **Action Insights Panel:** Data-driven analysis tools to guide training configuration — includes autocorrelation, state-action alignment, speed distribution, and cross-episode variance heatmap.
 - **Filtering Panel:** Identify and flag problematic episodes (low movement, jerky motion, outlier length) for removal. Exports flagged episode IDs as a ready-to-run LeRobot CLI command.
-- **3D Replay:** Visualize robot joint poses frame-by-frame in an interactive 3D scene, with end-effector trail rendering. Supports SO-100, SO-101, OpenArm bimanual, and Unitree G1 (Dex3, Dex1, Inspire and BrainCo hands) robots.
+- **3D Replay:** Visualize robot joint poses frame-by-frame in an interactive 3D scene, with end-effector trail rendering. Supports SO-100, SO-101, OpenArm bimanual, Unitree G1 (Dex3, Dex1, Inspire and BrainCo hands), and Asimov 1 (25 DoF) robots.
 - **3D Hands:** Automatically detects native SOMA156 hand annotations. Shows wrists, 21-joint hand skeletons, wrist trails and the saved camera trajectory alongside a synchronized camera overlay, with a Follow camera control.
 - **Annotations Panel:** Hand-edit the v3.1 language schema (`language_persistent` + `language_events`) — subtask, plan, memory, interjection + paired speech, and VQA atoms with bounding-box / keypoint / count / attribute / spatial answers. VQA bboxes and keypoints render as overlays on the video player; drag or click on a camera to draw new ones. Backed by an optional FastAPI service (in `backend/`) for parquet rewrites and HF Hub push.
 - **Efficient Data Loading:** Uses parquet and JSON loading for large dataset support, with pagination, chunking, and lazy-loaded panels for fast initial load.
 - **Responsive UI:** Built with React, Next.js, and Tailwind CSS for a fast, modern user experience.
+
+## Asimov replay
+
+Datasets with `robot_type: "asimov"` (also `asimov_1` and `asimov_1_25dof`) expose the **3D Replay** tab.
+The model comes from the [Asimov Hub URDF](https://huggingface.co/buckets/lerobot/robot-urdfs/tree/asimov),
+converted to USD in [the companion model PR](https://huggingface.co/datasets/lerobot/robot-usds/discussions/1).
+The viewer pins that model's immutable commit so the branch can be tested before the asset is merged.
+
+Menlo motor names such as `L_Hip_Pitch.pos` map to URDF joints in radians. Each ankle's A/B readings
+are converted together: `pitch = (A - B) / 4.04`, `roll = -(A + B) / 1.6`.
+Only the replay's columns are converted; the episode charts retain the raw readings. Both motors
+must be present and finite. Velocity commands are not joint angles or measured odometry: the robot
+replays in place at its rest height, without reconstructing base orientation from the IMU.
+
+Test recording: [cetiennec/asimov-camera-test_20261207_112354](https://huggingface.co/datasets/cetiennec/asimov-camera-test_20261207_112354)
+(900 frames, 30 Hz, onboard front camera). Run `bun dev`, then open
+`/cetiennec/asimov-camera-test_20261207_112354/episode_0?tab=replay`. Check **25/25 mapped**, play/pause,
+seek to the last frame, and orbit the camera. `bun test` also checks every recorded frame offline
+using the attributed Parquet fixture in `src/lib/__tests__/fixtures/asimov/`.
 
 ## Hand annotations
 
