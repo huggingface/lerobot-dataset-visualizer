@@ -98,9 +98,7 @@ function getRobotConfig(
   if (isAsimovRobot(robotType)) {
     return {
       robot: "asimov",
-      // Pinned companion model PR: https://huggingface.co/datasets/lerobot/robot-usds/discussions/1
-      usdUrl:
-        "https://huggingface.co/datasets/lerobot/robot-usds/resolve/616e9af7ee8fff63f555b9e4e2002313072b1c2d/asimov_1_25dof/simready_usd/asimov_1_25dof.usd",
+      usdUrl: `${USD_BASE_URL}/asimov_1_25dof/simready_usd/asimov_1_25dof.usd`,
       scale: 1,
       // Pelvis-to-ground distance from the URDF's visual bounds at zero joint angles.
       restHeight: 0.63034733,
