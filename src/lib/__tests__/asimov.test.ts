@@ -1,10 +1,80 @@
 import { describe, expect, test } from "bun:test";
 import { parquetReadObjects } from "hyparquet";
-import { asimovReplayRow, isAsimovRobot } from "../asimov";
+import { asimovPlanarPoses, asimovReplayRow, isAsimovRobot } from "../asimov";
 import { hasRobotModel } from "../so101-robot";
 import info from "./fixtures/asimov/info.json";
 
 const state = (name: string) => `observation.state | ${name}`;
+const command = (x: number, y: number, yaw: number, timestamp: number) => ({
+  "action | x.vel": x,
+  "action | y.vel": y,
+  "action | theta.vel": yaw,
+  timestamp,
+});
+
+describe("Asimov estimated planar travel", () => {
+  test("integrates the preceding body-frame action with recorded timing", () => {
+    const rows = [
+      command(0.3, -0.2, 0, 10),
+      command(0, 0, 0, 12),
+      command(1, 1, 90, 13),
+    ];
+    const before = structuredClone(rows);
+    const poses = asimovPlanarPoses(rows, 30, 0.63)!;
+    expect(poses[0]).toEqual([0, 0, 0.63, 0, 0, 0, 1]);
+    expect(poses[1][0]).toBeCloseTo(0.6);
+    expect(poses[1][1]).toBeCloseTo(-0.4);
+    expect(poses[2]).toEqual(poses[1]);
+    expect(rows).toEqual(before);
+    // Poses are precomputed, so seeking backwards never accumulates travel twice.
+    expect(asimovPlanarPoses(rows, 30, 0.63)![1]).toEqual(poses[1]);
+  });
+
+  test("turns in degrees and rotates forward/left commands into the ground frame", () => {
+    const poses = asimovPlanarPoses(
+      [
+        command(0, 0, 90, 0),
+        command(1, 0, 0, 1),
+        command(0, 1, 0, 2),
+        command(0, 0, 0, 3),
+      ],
+      30,
+      0.63,
+    )!;
+    expect(poses[1][5]).toBeCloseTo(Math.SQRT1_2);
+    expect(poses[2][0]).toBeCloseTo(0);
+    expect(poses[2][1]).toBeCloseTo(1);
+    expect(poses[3][0]).toBeCloseTo(-1);
+    expect(poses[3][1]).toBeCloseTo(1);
+  });
+
+  test("integrates simultaneous forward motion and clockwise turning as an arc", () => {
+    const poses = asimovPlanarPoses(
+      [command(1, 0, -90, 0), command(0, 0, 0, 1)],
+      30,
+      0.63,
+    )!;
+    expect(poses[1][0]).toBeCloseTo(2 / Math.PI);
+    expect(poses[1][1]).toBeCloseTo(-2 / Math.PI);
+    expect(poses[1][5]).toBeCloseTo(-Math.SQRT1_2);
+  });
+
+  test("uses FPS only when timestamps are absent and rejects incomplete or invalid data", () => {
+    const row = {
+      "action | x.vel": 1,
+      "action | y.vel": 0,
+      "action | theta.vel": 0,
+    };
+    expect(asimovPlanarPoses([row, row, row], 2, 0.63)![2][0]).toBe(1);
+    expect(asimovPlanarPoses([{}, {}], 30, 0.63)).toBeNull();
+    expect(asimovPlanarPoses([row, row], 0, 0.63)).toBeNull();
+    expect(
+      asimovPlanarPoses([command(1, 0, 0, 2), command(1, 0, 0, 1)], 30, 0.63),
+    ).toBeNull();
+    expect(asimovPlanarPoses([row, command(1, 0, 0, 1)], 30, 0.63)).toBeNull();
+    expect(asimovPlanarPoses([command(NaN, 0, 0, 0)], 30, 0.63)).toBeNull();
+  });
+});
 
 describe("Asimov replay", () => {
   test("recognizes the recorded type without claiming the 27-DoF model", () => {

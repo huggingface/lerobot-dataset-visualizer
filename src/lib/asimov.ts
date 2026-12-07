@@ -6,6 +6,44 @@ export function isAsimovRobot(robotType: string | null): boolean {
   return /^asimov(?:_1(?:_25dof)?)?$/i.test(robotType ?? "");
 }
 
+/** Command-integrated planar poses, not measured odometry. Starts at the origin each episode. */
+export function asimovPlanarPoses(
+  rows: Record<string, number>[],
+  fps: number,
+  height: number,
+): number[][] | null {
+  if (!rows.length || !Number.isFinite(height)) return null;
+  const keys = ["x.vel", "y.vel", "theta.vel"].map((k) => `action${DELIM}${k}`);
+  if (rows.some((row) => keys.some((key) => !Number.isFinite(row[key]))))
+    return null;
+  const hasTimestamps = rows.some((row) => "timestamp" in row);
+  if (!hasTimestamps && (!Number.isFinite(fps) || fps <= 0)) return null;
+  const times = rows.map((row, i) => (hasTimestamps ? row.timestamp : i / fps));
+  if (times.some((t, i) => !Number.isFinite(t) || (i > 0 && t < times[i - 1])))
+    return null;
+  let x = 0,
+    y = 0,
+    yaw = 0;
+  const poses = rows.map((_, i) => {
+    if (i > 0) {
+      // The action at frame i-1 applies over the following interval. Forward/left are
+      // body-frame m/s; counter-clockwise yaw is deg/s. Integrate a constant planar twist.
+      const dt = times[i] - times[i - 1];
+      const [vx, vy, omega] = keys.map((key) => rows[i - 1][key]);
+      const turn = ((omega * Math.PI) / 180) * dt;
+      const half = turn / 2;
+      const distanceScale =
+        dt * (Math.abs(half) < 1e-8 ? 1 : Math.sin(half) / half);
+      const heading = yaw + half;
+      x += distanceScale * (Math.cos(heading) * vx - Math.sin(heading) * vy);
+      y += distanceScale * (Math.sin(heading) * vx + Math.cos(heading) * vy);
+      yaw += turn;
+    }
+    return [x, y, height, 0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)];
+  });
+  return poses.every((pose) => pose.every(Number.isFinite)) ? poses : null;
+}
+
 // Menlo's 25-DoF firmware names. Ankle A/B are coupled motors, not URDF joints.
 const DIRECT_JOINTS: Record<string, string> = {};
 for (const [sdkSide, side] of [

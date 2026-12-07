@@ -25,7 +25,11 @@ import {
   trailStyle,
   type TrailMode,
 } from "@/components/replay-trail";
-import { asimovReplayRow, isAsimovRobot } from "@/lib/asimov";
+import {
+  asimovPlanarPoses,
+  asimovReplayRow,
+  isAsimovRobot,
+} from "@/lib/asimov";
 import { tipSide } from "@/lib/trail";
 import RobotLoader, { type LoaderRobot } from "@/components/robot-loader";
 import { CHART_CONFIG } from "@/utils/constants";
@@ -515,17 +519,22 @@ type JointMap = Map<string, { path: string; revolute: boolean }>;
 const poseQuaternion = new THREE.Quaternion();
 
 /**
- * Puts the model where a frame has it. The robot stays above the origin, where the camera looks,
- * and the floor moves under it; the robots' USDs are Z-up, like the base pose.
+ * Puts the model where a frame has it. By default the floor moves under a centered robot;
+ * worldPosition instead moves the robot over a fixed floor. USDs and base poses are Z-up.
  */
 function applyPose(
   model: LoadResult,
   joints: JointMap,
   pose: FramePose,
   scale: number,
+  worldPosition = false,
 ): void {
-  const [, , z, qx, qy, qz, qw] = pose.base;
-  model.root.position.set(0, z * scale, 0);
+  const [x, y, z, qx, qy, qz, qw] = pose.base;
+  model.root.position.set(
+    worldPosition ? x * scale : 0,
+    z * scale,
+    worldPosition ? -y * scale : 0,
+  );
   model.root.quaternion
     .copy(Z_UP_TO_Y_UP)
     .multiply(poseQuaternion.set(qx, qy, qz, qw));
@@ -547,6 +556,7 @@ function fitCameraToRobot(
   controls: unknown,
   /** The trails' paths: framed with the robot, so the workspace it moves through is in view. */
   paths?: THREE.Box3,
+  fitWholePath = false,
 ) {
   const bbox = new THREE.Box3().setFromObject(robot);
   if (bbox.isEmpty()) return;
@@ -554,7 +564,10 @@ function fitCameraToRobot(
     const both = bbox.clone().union(paths);
     // A route walked across the room would shrink the robot to a speck: frame the robot alone.
     const robotSize = bbox.getSize(new THREE.Vector3()).length();
-    if (both.getSize(new THREE.Vector3()).length() <= robotSize * 2.5)
+    if (
+      fitWholePath ||
+      both.getSize(new THREE.Vector3()).length() <= robotSize * 2.5
+    )
       bbox.copy(both);
   }
   const center = bbox.getCenter(new THREE.Vector3());
@@ -785,7 +798,7 @@ function RobotScene({
         }
         const pose = poseAt(next);
         try {
-          applyPose(model, joints, pose, scale);
+          applyPose(model, joints, pose, scale, robot === "asimov");
         } catch {
           continue;
         }
@@ -796,7 +809,9 @@ function RobotScene({
           if (!matrix) return;
           at.setFromMatrixPosition(matrix);
           samples[t].set(
-            [at.x + bx * scale, at.y, at.z - by * scale],
+            robot === "asimov"
+              ? [at.x, at.y, at.z]
+              : [at.x + bx * scale, at.y, at.z - by * scale],
             next * 3,
           );
         });
@@ -807,7 +822,7 @@ function RobotScene({
     };
     timer = setTimeout(work, 0);
     return () => clearTimeout(timer);
-  }, [modelVersion, poseAt, totalFrames, scale, invalidate]);
+  }, [modelVersion, poseAt, totalFrames, scale, invalidate, robot]);
 
   useFrame((state) => {
     const model = modelRef.current;
@@ -818,10 +833,15 @@ function RobotScene({
       jointsRef.current,
       { joints: jointValues, base: basePose },
       scale,
+      robot === "asimov",
     );
 
     /// Where the grid is: the floor, seen from the robot.
-    floor.position.set(-basePose[0] * scale, 0, basePose[1] * scale);
+    floor.position.set(
+      robot === "asimov" ? 0 : -basePose[0] * scale,
+      0,
+      robot === "asimov" ? 0 : basePose[1] * scale,
+    );
 
     if (pendingFitRef.current) {
       pendingFitFramesRef.current++;
@@ -839,7 +859,13 @@ function RobotScene({
         for (const trail of trailsRef.current) paths.union(trail.bounds(box));
         // Where the paths are now: the floor's frame, moved to where the floor is.
         if (!paths.isEmpty()) paths.translate(floor.position);
-        fitCameraToRobot(model.root, state.camera, state.controls, paths);
+        fitCameraToRobot(
+          model.root,
+          state.camera,
+          state.controls,
+          paths,
+          robot === "asimov",
+        );
       }
     }
     /// The fit wait counts rendered frames and time: keep rendering until it is done.
@@ -1056,6 +1082,10 @@ export default function ReplayViewer({
     [chartData, isAsimov],
   );
   const totalFrames = replayData.length;
+  const planarPoses = useMemo(
+    () => (isAsimov ? asimovPlanarPoses(chartData, fps, restHeight) : null),
+    [isAsimov, chartData, fps, restHeight],
+  );
 
   // The model's joint names
   const [jointNames, setJointNames] = useState<string[]>([]);
@@ -1224,6 +1254,11 @@ export default function ReplayViewer({
         }
       }
 
+      if (!basePoseColumns && planarPoses)
+        return {
+          joints,
+          base: planarPoses[Math.min(Math.max(0, index), totalFrames - 1)],
+        };
       if (!basePoseColumns)
         return { joints, base: [0, 0, restHeight, 0, 0, 0, 1] };
       const base = basePoseColumns.map((c) => row[c]);
@@ -1234,6 +1269,7 @@ export default function ReplayViewer({
     [
       angleUnit,
       basePoseColumns,
+      planarPoses,
       replayData,
       gripperRanges,
       jointNames,
@@ -1259,9 +1295,9 @@ export default function ReplayViewer({
     <div className="flex-1 flex flex-col overflow-hidden">
       {isAsimov && (
         <p className="px-4 py-2 text-xs text-fg-muted">
-          Joint replay in place. Base position and orientation are not
-          reconstructed. Ankle pitch and roll are derived from the paired motor
-          readings.
+          {planarPoses
+            ? "Estimated ground path from recorded velocity commands; actual travel may differ. Joint motion uses measured state."
+            : "Joint replay in place: complete velocity commands and timing are unavailable."}
         </p>
       )}
       {/* 3D Viewport */}
@@ -1382,8 +1418,12 @@ export default function ReplayViewer({
             sectionThickness={1}
             sectionColor={dark ? "#475569" : "#9ca3af"}
             fadeDistance={isHumanoid ? 20 : 10}
-            infiniteGrid={basePoseColumns !== null}
-            position={[-basePose[0] * scale, 0, basePose[1] * scale]}
+            infiniteGrid={basePoseColumns !== null || planarPoses !== null}
+            position={
+              isAsimov
+                ? [0, 0, 0]
+                : [-basePose[0] * scale, 0, basePose[1] * scale]
+            }
           />
           <OrbitControls
             makeDefault
