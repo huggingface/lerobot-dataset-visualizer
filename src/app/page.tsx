@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: "🦾",
     title: "3D Replay",
-    body: "Watch the robot move from its recorded joint positions: SO-100/SO-101, OpenArm and Unitree G1.",
+    body: "Watch the robot move from its recorded joint positions: SO-100/SO-101, OpenArm, Unitree G1 and Asimov 1.",
   },
   {
     icon: "🔍",

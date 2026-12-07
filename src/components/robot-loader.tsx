@@ -3,13 +3,14 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import "./robot-loader.css";
 import {
+  ASIMOV_LINKS,
   G1_LINKS,
   OPENARM_LINKS,
   SO101_LINKS,
   type LoaderLink,
 } from "@/components/robot-loader-shapes";
 
-export type LoaderRobot = "so101" | "openarm" | "g1";
+export type LoaderRobot = "so101" | "openarm" | "g1" | "asimov";
 
 interface Motion {
   from: string;
@@ -22,6 +23,7 @@ const LINKS: Record<LoaderRobot, LoaderLink[]> = {
   so101: SO101_LINKS,
   openarm: OPENARM_LINKS,
   g1: G1_LINKS,
+  asimov: ASIMOV_LINKS,
 };
 
 /// The joints that turn (or slide) within the drawing's plane, so they can move about their pivots.
@@ -100,6 +102,20 @@ const MOTIONS: Record<LoaderRobot, Record<string, Motion>> = {
       to: "translateX(1.6px)",
       duration: 1.4,
       delay: -0.7,
+    },
+  },
+  asimov: {
+    left_shoulder_roll_link: {
+      from: "rotate(-4deg)",
+      to: "rotate(-16deg)",
+      duration: 3.2,
+      delay: 0,
+    },
+    right_shoulder_roll_link: {
+      from: "rotate(16deg)",
+      to: "rotate(4deg)",
+      duration: 3.2,
+      delay: 0,
     },
   },
   g1: {

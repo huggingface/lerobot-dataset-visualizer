@@ -25,6 +25,11 @@ import {
   trailStyle,
   type TrailMode,
 } from "@/components/replay-trail";
+import {
+  asimovPlanarPoses,
+  asimovReplayRow,
+  isAsimovRobot,
+} from "@/lib/asimov";
 import { tipSide } from "@/lib/trail";
 import RobotLoader, { type LoaderRobot } from "@/components/robot-loader";
 import { CHART_CONFIG } from "@/utils/constants";
@@ -90,6 +95,15 @@ function getRobotConfig(
   /** Height of the model's root above the floor when the data has no base pose. */
   restHeight: number;
 } {
+  if (isAsimovRobot(robotType)) {
+    return {
+      robot: "asimov",
+      usdUrl: `${USD_BASE_URL}/asimov_1_25dof/simready_usd/asimov_1_25dof.usd`,
+      scale: 1,
+      // Pelvis-to-ground distance from the URDF's visual bounds at zero joint angles.
+      restHeight: 0.63034733,
+    };
+  }
   const lower = (robotType ?? "").toLowerCase();
   if (lower.includes("g1") || lower.includes("unitree")) {
     if (lower.includes("inspire")) {
@@ -684,11 +698,13 @@ function RobotScene({
           ...root.children.map((c) => c.name),
         ];
         const tips: string[] = [];
-        for (const tipName of robot === "g1"
-          ? G1_TIP_NAMES
-          : robot === "openarm"
-            ? DUAL_ARM_TIP_NAMES
-            : SINGLE_ARM_TIP_NAMES) {
+        for (const tipName of robot === "asimov"
+          ? ["left_wrist_yaw_link", "right_wrist_yaw_link"]
+          : robot === "g1"
+            ? G1_TIP_NAMES
+            : robot === "openarm"
+              ? DUAL_ARM_TIP_NAMES
+              : SINGLE_ARM_TIP_NAMES) {
           const path = prims.find((p) => p.endsWith(`/${tipName}`));
           if (path) tips.push(path);
           if (robot === "so101" && tips.length === 1) break;
@@ -966,7 +982,8 @@ export default function ReplayViewer({
     [datasetInfo.robot_type, data.flatChartData],
   );
   const { robot, usdUrl, scale, restHeight } = robotConfig;
-  const isG1 = robot === "g1";
+  const isAsimov = robot === "asimov";
+  const isHumanoid = robot === "g1" || isAsimov;
   const isOpenArm = robot === "openarm";
   const repoId = org && dataset ? `${org}/${dataset}` : null;
   const datasetInfoRef = useRef<{
@@ -1036,7 +1053,15 @@ export default function ReplayViewer({
     if (episodeChangerRef) episodeChangerRef.current = handleEpisodeChange;
   }, [episodeChangerRef, handleEpisodeChange]);
 
-  const totalFrames = chartData.length;
+  const replayData = useMemo(
+    () => (isAsimov ? chartData.map(asimovReplayRow) : chartData),
+    [chartData, isAsimov],
+  );
+  const totalFrames = replayData.length;
+  const planarPoses = useMemo(
+    () => (isAsimov ? asimovPlanarPoses(chartData, fps, restHeight) : null),
+    [isAsimov, chartData, fps, restHeight],
+  );
 
   // The model's joint names
   const [jointNames, setJointNames] = useState<string[]>([]);
@@ -1048,8 +1073,8 @@ export default function ReplayViewer({
   // Feature groups
   const columnGroups = useMemo(() => {
     if (totalFrames === 0) return {};
-    return groupColumnsByPrefix(Object.keys(chartData[0]));
-  }, [chartData, totalFrames]);
+    return groupColumnsByPrefix(Object.keys(replayData[0]));
+  }, [replayData, totalFrames]);
 
   const groupNames = useMemo(() => Object.keys(columnGroups), [columnGroups]);
   const defaultGroup = useMemo(
@@ -1137,7 +1162,7 @@ export default function ReplayViewer({
       if (!col) continue;
       let min = Infinity,
         max = -Infinity;
-      for (const row of chartData) {
+      for (const row of replayData) {
         const v = row[col];
         if (typeof v === "number") {
           if (v < min) min = v;
@@ -1147,21 +1172,22 @@ export default function ReplayViewer({
       if (min < max) ranges[jn] = { min, max };
     }
     return ranges;
-  }, [chartData, mapping, jointNames]);
+  }, [replayData, mapping, jointNames]);
 
   /// The unit the episode's joint angles are in, from the largest value they take anywhere in it.
   const angleUnit = useMemo<AngleUnit>(() => {
+    if (isAsimov) return "radians";
     let maxAbs = 0;
     for (const jn of jointNames) {
       const col = mapping[jn];
       if (!col || isSpecialJoint(jn)) continue;
-      for (const row of chartData) {
+      for (const row of replayData) {
         const v = Math.abs(row[col]);
         if (Number.isFinite(v) && v > maxAbs) maxAbs = v;
       }
     }
     return detectAngleUnit(maxAbs);
-  }, [chartData, jointNames, mapping]);
+  }, [replayData, jointNames, mapping, isAsimov]);
 
   /// The pose at any frame: the scene shows the current one, and works out the trail's path
   /// from all of them.
@@ -1170,7 +1196,7 @@ export default function ReplayViewer({
       const joints: Record<string, number> = {};
       if (totalFrames === 0)
         return { joints, base: [0, 0, restHeight, 0, 0, 0, 1] };
-      const row = chartData[Math.min(Math.max(0, index), totalFrames - 1)];
+      const row = replayData[Math.min(Math.max(0, index), totalFrames - 1)];
 
       for (const jn of jointNames) {
         const col = mapping[jn];
@@ -1204,6 +1230,11 @@ export default function ReplayViewer({
         }
       }
 
+      if (!basePoseColumns && planarPoses)
+        return {
+          joints,
+          base: planarPoses[Math.min(Math.max(0, index), totalFrames - 1)],
+        };
       if (!basePoseColumns)
         return { joints, base: [0, 0, restHeight, 0, 0, 0, 1] };
       const base = basePoseColumns.map((c) => row[c]);
@@ -1214,7 +1245,8 @@ export default function ReplayViewer({
     [
       angleUnit,
       basePoseColumns,
-      chartData,
+      planarPoses,
+      replayData,
       gripperRanges,
       jointNames,
       mapping,
@@ -1237,6 +1269,13 @@ export default function ReplayViewer({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {isAsimov && (
+        <p className="px-4 py-2 text-xs text-fg-muted">
+          {planarPoses
+            ? "Estimated ground path from recorded velocity commands; actual travel may differ. Joint motion uses measured state."
+            : "Joint replay in place: complete velocity commands and timing are unavailable."}
+        </p>
+      )}
       {/* 3D Viewport */}
       <div className="flex-1 min-h-0 bg-[var(--surface-0)] rounded-lg overflow-hidden border border-line relative">
         {(episodeLoading || modelLoading) && (
@@ -1268,7 +1307,8 @@ export default function ReplayViewer({
                       background: `#${trailStyle(side, dark).color.getHexString()}`,
                     }}
                   />
-                  {side === "left" ? "Left" : "Right"} {isG1 ? "hand" : "arm"}
+                  {side === "left" ? "Left" : "Right"}{" "}
+                  {isHumanoid ? "hand" : "arm"}
                 </li>
               ) : null,
             )}
@@ -1278,7 +1318,7 @@ export default function ReplayViewer({
           shadows
           frameloop="demand"
           camera={{
-            position: isG1
+            position: isHumanoid
               ? [1.5, 1.0, 1.5]
               : isOpenArm
                 ? [0.95 * scale, 0.8 * scale, 0.95 * scale]
@@ -1347,19 +1387,19 @@ export default function ReplayViewer({
           />
           <Grid
             args={[10, 10]}
-            cellSize={isG1 ? 0.5 : 0.2}
+            cellSize={isHumanoid ? 0.5 : 0.2}
             cellThickness={0.5}
             cellColor={dark ? "#334155" : "#d1d5db"}
-            sectionSize={isG1 ? 2 : 1}
+            sectionSize={isHumanoid ? 2 : 1}
             sectionThickness={1}
             sectionColor={dark ? "#475569" : "#9ca3af"}
-            fadeDistance={isG1 ? 20 : 10}
-            infiniteGrid={basePoseColumns !== null}
+            fadeDistance={isHumanoid ? 20 : 10}
+            infiniteGrid={basePoseColumns !== null || planarPoses !== null}
             position={[-basePose[0] * scale, 0, basePose[1] * scale]}
           />
           <OrbitControls
             makeDefault
-            target={isG1 ? [0, 0.5, 0] : [0, 0.8, 0]}
+            target={isHumanoid ? [0, 0.5, 0] : [0, 0.8, 0]}
           />
           <PlaybackDriver
             playing={playing}
@@ -1426,7 +1466,7 @@ export default function ReplayViewer({
                     <th className="text-left font-normal px-1">Joint</th>
                     <th className="text-left font-normal px-1">→</th>
                     <th className="text-left font-normal px-1">
-                      Dataset Column
+                      {isAsimov ? "Replay Column (radians)" : "Dataset Column"}
                     </th>
                     <th className="text-right font-normal px-1">Value</th>
                   </tr>
