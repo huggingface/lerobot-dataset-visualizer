@@ -42,25 +42,6 @@ This tool is designed to help robotics researchers and practitioners quickly ins
 - **Efficient Data Loading:** Uses parquet and JSON loading for large dataset support, with pagination, chunking, and lazy-loaded panels for fast initial load.
 - **Responsive UI:** Built with React, Next.js, and Tailwind CSS for a fast, modern user experience.
 
-## Asimov replay
-
-Datasets with `robot_type: "asimov"` (also `asimov_1` and `asimov_1_25dof`) expose the **3D Replay** tab.
-The model comes from the [Asimov Hub URDF](https://huggingface.co/buckets/lerobot/robot-urdfs/tree/asimov),
-converted to USD in [the companion model PR](https://huggingface.co/datasets/lerobot/robot-usds/discussions/1).
-The viewer pins that model's immutable commit so the branch can be tested before the asset is merged.
-
-Menlo motor names such as `L_Hip_Pitch.pos` map to URDF joints in radians. Each ankle's A/B readings
-are converted together: `pitch = (A - B) / 4.04`, `roll = -(A + B) / 1.6`.
-Only the replay's columns are converted; the episode charts retain the raw readings. Both motors
-must be present and finite. Velocity commands are not joint angles or measured odometry: the robot
-replays in place at its rest height, without reconstructing base orientation from the IMU.
-
-Test recording: [cetiennec/asimov-camera-test_20261207_112354](https://huggingface.co/datasets/cetiennec/asimov-camera-test_20261207_112354)
-(900 frames, 30 Hz, onboard front camera). Run `bun dev`, then open
-`/cetiennec/asimov-camera-test_20261207_112354/episode_0?tab=replay`. Check **25/25 mapped**, play/pause,
-seek to the last frame, and orbit the camera. `bun test` also checks every recorded frame offline
-using the attributed Parquet fixture in `src/lib/__tests__/fixtures/asimov/`.
-
 ## Hand annotations
 
 Choose **Advanced → 3D Hands** (below **Annotations**) or open an annotated

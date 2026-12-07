@@ -43,7 +43,6 @@ const FEATURES = [
 
 const EXAMPLE_DATASETS = [
   "lerobot/svla_so101_pickplace",
-  "cetiennec/asimov-camera-test_20261207_112354",
   "lerobot/high_quality_folding",
   "unitreerobotics/G1_WBT_Inspire_Pick_Up_Fruit",
   "unitreerobotics/G1_Dex1_Store_Hexagonal_Wrenches",

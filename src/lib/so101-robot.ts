@@ -1,3 +1,5 @@
+import { isAsimovRobot } from "./asimov";
+
 export function isSO101Robot(robotType: string | null): boolean {
   if (!robotType) return false;
   const lower = robotType.toLowerCase();
@@ -27,4 +29,3 @@ export function hasRobotModel(robotType: string | null): boolean {
     isAsimovRobot(robotType)
   );
 }
-import { isAsimovRobot } from "./asimov";
