@@ -31,6 +31,7 @@ import {
   isAsimovRobot,
 } from "@/lib/asimov";
 import { tipSide } from "@/lib/trail";
+import { so101ReplayUnit, type AngleUnit } from "@/lib/replay-angle-unit";
 import RobotLoader, { type LoaderRobot } from "@/components/robot-loader";
 import { CHART_CONFIG } from "@/utils/constants";
 import { getDatasetVersionAndInfo } from "@/utils/versionUtils";
@@ -155,7 +156,6 @@ function getRobotConfig(
 }
 
 // Detect unit: servo ticks (0-4096), degrees (>6.28), or radians
-type AngleUnit = "ticks" | "degrees" | "radians";
 
 /**
  * Decided once for the episode, from the largest value its joints take. Decided frame by frame, a
@@ -1087,10 +1087,16 @@ export default function ReplayViewer({
   );
 
   const [selectedGroup, setSelectedGroup] = useState(defaultGroup);
+  const [armUnits, setArmUnits] = useState(() => new Map<string, AngleUnit>());
+  const armUnit = robot === "so101" ? armUnits.get(selectedGroup) : undefined;
   useEffect(() => setSelectedGroup(defaultGroup), [defaultGroup]);
   const selectedColumns = useMemo(
     () => columnGroups[selectedGroup] ?? [],
     [columnGroups, selectedGroup],
+  );
+  const selectedColumnSet = useMemo(
+    () => new Set(selectedColumns),
+    [selectedColumns],
   );
 
   // Joint mapping
@@ -1226,7 +1232,9 @@ export default function ReplayViewer({
             DEX1_FINGER_CLOSED +
             (raw / DEX1_MOTOR_TRAVEL) * (DEX1_FINGER_OPEN - DEX1_FINGER_CLOSED);
         } else {
-          joints[jn] = toRadians(raw, angleUnit);
+          // Mapping resets after a source change; an old column must not use the new source's unit.
+          const override = selectedColumnSet.has(col) ? armUnit : undefined;
+          joints[jn] = toRadians(raw, so101ReplayUnit(angleUnit, override, jn));
         }
       }
 
@@ -1244,6 +1252,7 @@ export default function ReplayViewer({
     },
     [
       angleUnit,
+      armUnit,
       basePoseColumns,
       planarPoses,
       replayData,
@@ -1251,6 +1260,7 @@ export default function ReplayViewer({
       jointNames,
       mapping,
       restHeight,
+      selectedColumnSet,
       totalFrames,
     ],
   );
@@ -1457,6 +1467,29 @@ export default function ReplayViewer({
                   </button>
                 ))}
               </div>
+              {robot === "so101" && selectedGroup && (
+                <label className="block text-xs text-fg-muted">
+                  Arm angle units
+                  <select
+                    value={armUnit ?? "auto"}
+                    onChange={(event) => {
+                      const unit = event.target.value as AngleUnit | "auto";
+                      setArmUnits((previous) => {
+                        const next = new Map(previous);
+                        if (unit === "auto") next.delete(selectedGroup);
+                        else next.set(selectedGroup, unit);
+                        return next;
+                      });
+                    }}
+                    className="ml-2 bg-[var(--surface-0)] text-fg text-xs rounded px-1 py-0.5 border border-line"
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="degrees">Degrees</option>
+                    <option value="radians">Radians</option>
+                    <option value="ticks">Servo ticks</option>
+                  </select>
+                </label>
+              )}
             </div>
 
             <div className="flex-1 overflow-x-auto max-h-48 overflow-y-auto">
