@@ -15,6 +15,8 @@ export type LengthBin = {
   /** Seconds. The first bin also holds anything shorter than `lo`, the last anything longer than `hi`. */
   lo: number;
   hi: number;
+  /** Exact width used for assigning episodes. Subtracting the edges can round differently. */
+  width: number;
 };
 
 export type TaskCount = {
@@ -52,6 +54,7 @@ function lengthHistogram(lengths: number[], sorted: number[]): LengthBin[] {
         count: lengths.length,
         lo: histMin,
         hi: histMin,
+        width: 0,
       },
     ];
   }
@@ -82,7 +85,13 @@ function lengthHistogram(lengths: number[], sorted: number[]): LengthBin[] {
   return counts.map((count, i) => {
     const lo = niceMin + i * niceBinWidth;
     const hi = lo + niceBinWidth;
-    return { binLabel: `${lo.toFixed(1)}–${hi.toFixed(1)}s`, count, lo, hi };
+    return {
+      binLabel: `${lo.toFixed(1)}–${hi.toFixed(1)}s`,
+      count,
+      lo,
+      hi,
+      width: niceBinWidth,
+    };
   });
 }
 
@@ -103,12 +112,12 @@ export function episodesInBin(
   index: number,
 ): EpisodeLengthInfo[] {
   if (bins.length === 0) return [];
-  const { lo, hi } = bins[0];
+  const { lo, width } = bins[0];
   const inBin =
-    hi === lo
+    width === 0
       ? episodes
       : episodes.filter(
-          (e) => binIndex(e.lengthSeconds, lo, hi - lo, bins.length) === index,
+          (e) => binIndex(e.lengthSeconds, lo, width, bins.length) === index,
         );
   return [...inBin].sort(
     (a, b) =>

@@ -56,6 +56,19 @@ describe("summarizeEpisodes", () => {
     });
   });
 
+  test("selecting a fractional histogram bin lists the episodes it counts", () => {
+    const stats = summarizeEpisodes(episodes([70, 96, 122]), 30)!;
+    const bins = stats.episodeLengthHistogram;
+    const index = bins.findIndex((bin) => bin.lo === 3.2);
+
+    expect(bins[index].count).toBe(1);
+    expect(
+      episodesInBin(stats.allEpisodeLengths, bins, index).map(
+        (episode) => episode.episodeIndex,
+      ),
+    ).toEqual([1]);
+  });
+
   test("outliers fall into the first and last bins instead of stretching the axis", () => {
     const lengths = Array.from({ length: 300 }, (_, i) => 180 + (i % 60));
     lengths[0] = 3;
@@ -99,7 +112,9 @@ describe("summarizeEpisodes", () => {
     const stats = summarizeEpisodes(episodes([400, 400, 400]), 50)!;
     const bins = stats.episodeLengthHistogram;
 
-    expect(bins).toEqual([{ binLabel: "8.0s", count: 3, lo: 8, hi: 8 }]);
+    expect(bins).toEqual([
+      { binLabel: "8.0s", count: 3, lo: 8, hi: 8, width: 0 },
+    ]);
     expect(episodesInBin(stats.allEpisodeLengths, bins, 0).length).toBe(3);
     expect(stats.stdEpisodeLength).toBe(0);
   });
